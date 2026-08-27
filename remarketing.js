@@ -16,7 +16,7 @@ async function rodarRemarketing() {
     // Agora ele busca quem travou no equipamento, no defeito OU na hora de dar o modelo
     const leadsAbandonados = await db.all(`
         SELECT * FROM leads 
-        WHERE (etapa = 'AGUARDANDO_EQUIPAMENTO' OR etapa = 'AGUARDANDO_DEFEITO' OR etapa = 'AGUARDANDO_MODELO')
+        WHERE (etapa = 'AGUARDANDO_CATEGORIA' OR etapa = 'AGUARDANDO_EQUIPAMENTO' OR etapa = 'AGUARDANDO_DEFEITO' OR etapa = 'AGUARDANDO_MODELO')
         AND ultima_interacao <= datetime('now', '-2 hours')
     `);
 
@@ -29,26 +29,53 @@ async function rodarRemarketing() {
     const sock = await iniciarEnvioRemarketing();
 
     for (const lead of leadsAbandonados) {
-        let mensagem = "";
+       let mensagens = [];
 
-        if (lead.etapa === 'AGUARDANDO_EQUIPAMENTO') {
-            mensagem = "Oi! Notei que você iniciou o atendimento mais cedo, mas a correria atrapalhou, né? 😅\n\nQualquer problema que você esteja tendo, a gente resolve. Para agilizar, qual é o seu equipamento (Notebook, Macbook ou iPhone)?";
-        } 
-        else if (lead.etapa === 'AGUARDANDO_DEFEITO') {
-            mensagem = `Oi de novo! Vi aqui que você precisa de ajuda com seu ${lead.tipo_equipamento}, mas acabou não escolhendo o serviço.\n\nMe fala o que aconteceu (Tela, Bateria, Teclado...). Pode mandar áudio ou foto se preferir!`;
-        }
-        else if (lead.etapa === 'AGUARDANDO_MODELO') {
-            mensagem = `Oi! Vi que você precisa de um orçamento para ${lead.tipo_defeito} no seu ${lead.tipo_equipamento}, mas faltou só o modelo para eu te passar o valor certinho!\n\nConsegue me mandar o modelo exato do aparelho agora?`;
-        }
+            if (lead.etapa === 'AGUARDANDO_CATEGORIA') {
+                mensagens = [
+                    "Oi! Notei que você iniciou o atendimento mais cedo, mas a correria atrapalhou, né? 😅",
+                    "Qualquer problema que você esteja tendo, a gente resolve.",
+                    "Para agilizar, de qual aparelho estamos falando (PC, Mac ou iPhone)?"
+                ];
+            } 
+            else if (lead.etapa === 'AGUARDANDO_EQUIPAMENTO') {
+                mensagens = [
+                    `Oi de novo! Vi que o seu aparelho é um ${lead.tipo_equipamento}, mas faltou me dizer qual é o aparelho certinho.`,
+                    "Consegue me confirmar qual é o equipamento?"
+                ];
+            } 
+            else if (lead.etapa === 'AGUARDANDO_DEFEITO') {
+                mensagens = [
+                    `Oi de novo! Vi aqui que você precisa de ajuda com seu ${lead.tipo_equipamento}, mas acabou não escolhendo o serviço.`,
+                    "Me fala o que aconteceu (Tela, Bateria, Teclado...)",
+                    "Se for mais de um problema, me fala todos que você quer resolver!",
+                    "Se for reparo de carcaça ou dobradiça pode me enviar fotos ou videos, que eu consigo te passar o orçamento certinho!" 
+                ];
+            }
+            else if (lead.etapa === 'AGUARDANDO_MODELO') {
+                mensagens = [
+                    `Oi! Vi que você precisa de um orçamento para ${lead.tipo_defeito} no seu ${lead.tipo_equipamento}...`,
+                    "Mas faltou só o modelo para eu te passar o valor certinho!",
+                    "Consegue me mandar o modelo exato do aparelho?"
+                ];
+            }
 
-        try {
-            await sock.sendMessage(lead.telefone, { text: mensagem });
-            await db.run(`UPDATE leads SET etapa = 'REMARKETING_ENVIADO', ultima_interacao = CURRENT_TIMESTAMP WHERE telefone = ?`, [lead.telefone]);
-            console.log(`[CRON] Remarketing enviado para ${lead.telefone}`);
-            await new Promise(resolve => setTimeout(resolve, 5000));
-        } catch (erro) {
-            console.error(`[ERRO] Falha ao enviar para ${lead.telefone}:`, erro);
-        }
+            try {
+                // Manda as mensagens da lista uma por uma, com pausa de 1.5s entre elas
+                for (const txt of mensagens) {
+                    await sock.sendMessage(lead.telefone, { text: txt });
+                    await new Promise(resolve => setTimeout(resolve, 1500));
+                }
+
+                await db.run(`UPDATE leads SET etapa = 'REMARKETING_ENVIADO', ultima_interacao = CURRENT_TIMESTAMP WHERE telefone = ?`, [lead.telefone]);
+                console.log(`[CRON] Remarketing enviado para ${lead.telefone}`);
+                
+                // Pausa de 5 segundos antes de mandar mensagem para o próximo cliente da fila
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                
+            } catch (erro) {
+                console.error(`[ERRO] Falha ao enviar para ${lead.telefone}:`, erro);
+            }
     }
 }
 
