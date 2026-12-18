@@ -3,7 +3,7 @@ Bot de Triagem e Remarketing para Assistência Técnica (WhatsApp)
 Este projeto é um sistema autônomo desenvolvido em Node.js para automatizar o atendimento inicial de uma assistência técnica via WhatsApp e recuperar leads (clientes) que abandonaram o funil de atendimento.
 
 O Problema que este projeto resolve
-1. **Triagem de Leads:** Filtra automaticamente o tipo de equipamento (Macbook/Notebook/iPhone) e o defeito antes de passar para um atendente humano.
+1. **Triagem de Leads:** Filtra automaticamente o tipo de equipamento (Mac/PC/iPhone) e o defeito antes de passar para um atendente humano.
 2. **Atendimento Fora de Horário:** Informa automaticamente o horário de funcionamento caso o cliente chame de madrugada/finais de semana.
 3. **Remarketing Automático:** Um worker roda em background e identifica clientes que pararam de responder há mais de 4 horas, disparando uma mensagem amigável para retomar o atendimento.
 
